@@ -12,6 +12,7 @@ jobs:
           - operating-system: 'ubuntu-latest'
             php-version: '8.1'
             extensions: uv
+            eio-ref: '3.1.4'
             style-fix: none
             psalm: skip
             composer-require-checker-version: none
@@ -72,7 +73,7 @@ jobs:
 
       - name: Install ext-eio
         run: |
-          git clone https://github.com/rosmanov/pecl-eio
+          git clone --branch ${{ matrix.eio-ref || 'master' }} https://github.com/rosmanov/pecl-eio
           cd pecl-eio
           phpize
           ./configure
