@@ -334,6 +334,20 @@ abstract class FileTest extends FilesystemTest
         self::assertNull($handle->getLockType());
     }
 
+    public function testCloseReleasesLock(): void
+    {
+        $path = Fixture::path() . "/lock";
+        $handle1 = $this->driver->openFile($path, "c+");
+        $handle2 = $this->driver->openFile($path, "c+");
+
+        $handle1->lock(LockType::Exclusive);
+        $handle1->close();
+
+        self::assertTrue($handle2->tryLock(LockType::Exclusive));
+
+        $handle2->close();
+    }
+
     public function testLockAfterClose(): void
     {
         $path = Fixture::path() . "/lock";

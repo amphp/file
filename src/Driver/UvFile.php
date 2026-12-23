@@ -17,7 +17,7 @@ final class UvFile extends Internal\QueuedWritesFile
 
     private readonly \UVLoop $eventLoopHandle;
 
-    /** @var resource */
+    /** @var resource|null */
     private $fh;
 
     private ?Future $closing = null;
@@ -49,7 +49,7 @@ final class UvFile extends Internal\QueuedWritesFile
     #[\Override]
     protected function getFileHandle()
     {
-        if ($this->closing) {
+        if ($this->fh === null) {
             throw new ClosedException("The file has been closed");
         }
 
@@ -59,6 +59,8 @@ final class UvFile extends Internal\QueuedWritesFile
     #[\Override]
     public function read(?Cancellation $cancellation = null, int $length = self::DEFAULT_READ_LENGTH): ?string
     {
+        $fh = $this->getFileHandle();
+
         if ($this->isReading || !$this->queue->isEmpty()) {
             throw new PendingOperationError;
         }
@@ -90,7 +92,7 @@ final class UvFile extends Internal\QueuedWritesFile
             $deferred->complete($length ? $buffer : null);
         };
 
-        \uv_fs_read($this->eventLoopHandle, $this->fh, $this->position, $length, $onRead);
+        \uv_fs_read($this->eventLoopHandle, $fh, $this->position, $length, $onRead);
 
         $id = $cancellation?->subscribe(function (\Throwable $exception) use ($deferred): void {
             $this->isReading = false;
@@ -118,10 +120,12 @@ final class UvFile extends Internal\QueuedWritesFile
         $this->closing = $deferred->getFuture();
         $this->poll->listen();
 
-        \uv_fs_close($this->eventLoopHandle, $this->fh, static function () use ($deferred): void {
+        \uv_fs_close($this->eventLoopHandle, $this->getFileHandle(), static function () use ($deferred): void {
             // Ignore errors when closing file, as the handle will become invalid anyway.
             $deferred->complete();
         });
+
+        $this->fh = null;
 
         try {
             $this->closing->await();
@@ -151,6 +155,8 @@ final class UvFile extends Internal\QueuedWritesFile
         if ($length === 0) {
             return Future::complete();
         }
+
+        $fh = $this->getFileHandle();
 
         $deferred = new DeferredFuture;
         $this->poll->listen();
@@ -182,7 +188,7 @@ final class UvFile extends Internal\QueuedWritesFile
             $this->poll->done();
         };
 
-        \uv_fs_write($this->eventLoopHandle, $this->fh, $data, $position, $onWrite);
+        \uv_fs_write($this->eventLoopHandle, $fh, $data, $position, $onWrite);
 
         return $deferred->getFuture();
     }
@@ -190,6 +196,8 @@ final class UvFile extends Internal\QueuedWritesFile
     #[\Override]
     protected function trim(int $size): Future
     {
+        $fh = $this->getFileHandle();
+
         $deferred = new DeferredFuture;
         $this->poll->listen();
 
@@ -207,7 +215,7 @@ final class UvFile extends Internal\QueuedWritesFile
 
         \uv_fs_ftruncate(
             $this->eventLoopHandle,
-            $this->fh,
+            $fh,
             $size,
             $onTruncate
         );
