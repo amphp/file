@@ -52,6 +52,7 @@ final class BlockingFile implements File, \IteratorAggregate
     {
         if ($this->handle !== null) {
             \fclose($this->handle);
+            $this->handle = null;
         }
 
         if (!$this->onClose->isComplete()) {
