@@ -72,6 +72,14 @@ abstract class QueuedWritesFile implements File, \IteratorAggregate
             throw new ClosedException("The file is no longer writable");
         }
 
+        if ($bytes === '') {
+            if (!$this->queue->isEmpty()) {
+                $this->queue->top()->await();
+            }
+
+            return;
+        }
+
         if ($this->queue->isEmpty()) {
             $future = $this->push($bytes, $this->position);
         } else {
