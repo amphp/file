@@ -52,6 +52,8 @@ final class EioFile extends Internal\QueuedWritesFile
     #[\Override]
     public function read(?Cancellation $cancellation = null, int $length = self::DEFAULT_READ_LENGTH): ?string
     {
+        $this->getFileHandle();
+
         if ($this->isReading || !$this->queue->isEmpty()) {
             throw new PendingOperationError;
         }
@@ -157,6 +159,8 @@ final class EioFile extends Internal\QueuedWritesFile
             return Future::complete();
         }
 
+        $this->getFileHandle();
+
         $deferred = new DeferredFuture;
         $this->poll->listen();
 
@@ -203,6 +207,8 @@ final class EioFile extends Internal\QueuedWritesFile
     #[\Override]
     protected function trim(int $size): Future
     {
+        $this->getFileHandle();
+
         $deferred = new DeferredFuture;
         $this->poll->listen();
 
