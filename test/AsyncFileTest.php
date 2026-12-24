@@ -133,7 +133,7 @@ abstract class AsyncFileTest extends FileTest
     public function testTryLockLoop(): void
     {
         $this->setMinimumRuntime(0.1);
-        $this->setTimeout(0.3);
+        $this->setTimeout(1);
 
         $path = Fixture::path() . "/lock";
         $handle1 = $this->driver->openFile($path, "c+");

@@ -254,6 +254,69 @@ abstract class FileTest extends FilesystemTest
         $this->assertSame($data, $this->driver->read($path));
     }
 
+    public function testReadAfterCloseDoesNotReadOtherFile(): void
+    {
+        $path = Fixture::path() . "/read";
+        $other = Fixture::path() . "/other";
+        $this->driver->write($path, "foo");
+        $this->driver->write($other, "bar");
+
+        $handle = $this->driver->openFile($path, "r");
+        $handle->close();
+
+        $otherHandle = $this->driver->openFile($other, "r");
+
+        $this->expectException(ClosedException::class);
+
+        try {
+            $handle->read();
+        } finally {
+            $otherHandle->close();
+        }
+    }
+
+    public function testWriteAfterCloseDoesNotWriteOtherFile(): void
+    {
+        $path = Fixture::path() . "/write";
+        $other = Fixture::path() . "/other";
+        $this->driver->write($other, "foo");
+
+        $handle = $this->driver->openFile($path, "c+");
+        $handle->close();
+
+        $otherHandle = $this->driver->openFile($other, "c+");
+
+        try {
+            $handle->write("bar");
+            self::fail("Writing to a closed file did not throw");
+        } catch (ClosedException) {
+            self::assertSame("foo", $this->driver->read($other));
+        } finally {
+            $otherHandle->close();
+        }
+    }
+
+    public function testTruncateAfterCloseDoesNotTruncateOtherFile(): void
+    {
+        $path = Fixture::path() . "/write";
+        $other = Fixture::path() . "/other";
+        $this->driver->write($other, "foo");
+
+        $handle = $this->driver->openFile($path, "c+");
+        $handle->close();
+
+        $otherHandle = $this->driver->openFile($other, "c+");
+
+        try {
+            $handle->truncate(0);
+            self::fail("Truncating a closed file did not throw");
+        } catch (ClosedException) {
+            self::assertSame("foo", $this->driver->read($other));
+        } finally {
+            $otherHandle->close();
+        }
+    }
+
     /**
      * @depends testWrite
      */
@@ -332,6 +395,20 @@ abstract class FileTest extends FilesystemTest
 
         $handle->close();
         self::assertNull($handle->getLockType());
+    }
+
+    public function testCloseReleasesLock(): void
+    {
+        $path = Fixture::path() . "/lock";
+        $handle1 = $this->driver->openFile($path, "c+");
+        $handle2 = $this->driver->openFile($path, "c+");
+
+        $handle1->lock(LockType::Exclusive);
+        $handle1->close();
+
+        self::assertTrue($handle2->tryLock(LockType::Exclusive));
+
+        $handle2->close();
     }
 
     public function testLockAfterClose(): void
