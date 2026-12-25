@@ -72,6 +72,37 @@ abstract class FileTest extends FilesystemTest
         $handle->close();
     }
 
+    public function testReadAfterEmptyWrite(): void
+    {
+        $path = Fixture::path() . "/write";
+        $this->driver->write($path, "foo");
+
+        $handle = $this->driver->openFile($path, "c+");
+        $handle->write("");
+
+        $this->assertSame("foo", $handle->read());
+
+        $handle->close();
+    }
+
+    public function testReadAfterEmptyWriteWithPendingWrite(): void
+    {
+        $path = Fixture::path() . "/write";
+
+        $handle = $this->driver->openFile($path, "c+");
+
+        $writeFuture = async($handle->write(...), "foo");
+        $emptyWriteFuture = async($handle->write(...), "");
+
+        $writeFuture->await();
+        $emptyWriteFuture->await();
+
+        $handle->seek(0);
+        $this->assertSame("foo", $handle->read());
+
+        $handle->close();
+    }
+
     public function testWriteAfterClose(): void
     {
         $path = Fixture::path() . "/write";

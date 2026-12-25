@@ -148,10 +148,6 @@ final class UvFile extends Internal\QueuedWritesFile
     {
         $length = \strlen($data);
 
-        if ($length === 0) {
-            return Future::complete();
-        }
-
         $deferred = new DeferredFuture;
         $this->poll->listen();
 
