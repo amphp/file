@@ -96,7 +96,10 @@ final class Cache
 
         unset($this->sharedState->cache[$key]);
         if (\count($this->sharedState->cache) === $this->maxSize) {
-            \array_shift($this->sharedState->cache);
+            $oldest = \array_key_first($this->sharedState->cache);
+            if ($oldest !== null) {
+                unset($this->sharedState->cache[$oldest], $this->sharedState->cacheTimeouts[$oldest]);
+            }
         }
 
         $this->sharedState->cache[$key] = $value;
